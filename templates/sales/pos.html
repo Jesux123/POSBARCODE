@@ -1,0 +1,346 @@
+{% extends 'base.html' %}
+
+{% block title %}Punto de Venta - Sistema POS{% endblock %}
+{% block page_title %}Punto de Venta{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Left Side - Products -->
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-grid"></i> Productos</h5>
+            </div>
+            <div class="card-body">
+                <!-- Barcode Scanner Input -->
+                <div class="mb-3">
+                    <label for="barcode-input" class="form-label">
+                        <i class="bi bi-upc-scan"></i> Escanear Código de Barras
+                    </label>
+                    <input type="text" class="form-control form-control-lg" id="barcode-input" 
+                           placeholder="Escanee o ingrese el código de barras..." autofocus>
+                    <small class="text-muted">Presione Enter después de escanear</small>
+                </div>
+                
+                <!-- Search Products -->
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="product-search" 
+                           placeholder="Buscar productos por nombre...">
+                </div>
+                
+                <!-- Products Grid -->
+                <div class="row" id="products-grid">
+                    {% for product in products %}
+                    <div class="col-md-4 col-sm-6 mb-3 product-item" data-name="{{ product.name|lower }}" data-barcode="{{ product.barcode }}">
+                        <div class="card h-100 product-card" style="cursor: pointer;" 
+                             onclick="addToCart({{ product.id }}, '{{ product.name }}', {{ product.price }}, {{ product.stock }})">
+                            <div class="card-body text-center">
+                                {% if product.image %}
+                                <img src="{{ product.image.url }}" class="img-fluid mb-2" style="max-height: 80px;">
+                                {% else %}
+                                <i class="bi bi-box-seam" style="font-size: 50px; color: #ccc;"></i>
+                                {% endif %}
+                                <h6 class="card-title">{{ product.name }}</h6>
+                                <p class="text-primary fw-bold mb-1">${{ product.price }}</p>
+                                <small class="text-muted">Stock: {{ product.stock }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Right Side - Cart -->
+    <div class="col-md-5">
+        <div class="card sticky-top" style="top: 20px;">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="bi bi-cart"></i> Carrito de Compra</h5>
+            </div>
+            <div class="card-body">
+                <!-- Customer Selection -->
+                <div class="mb-3">
+                    <label for="customer-select" class="form-label">Cliente (Opcional)</label>
+                    <select class="form-select" id="customer-select">
+                        <option value="">Cliente General</option>
+                        {% for customer in customers %}
+                        <option value="{{ customer.id }}">{{ customer.get_full_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <!-- Cart Items -->
+                <div id="cart-items" class="mb-3" style="max-height: 300px; overflow-y: auto;">
+                    <p class="text-muted text-center">El carrito está vacío</p>
+                </div>
+                
+                <!-- Totals -->
+                <div class="border-top pt-3">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Subtotal:</span>
+                        <span id="subtotal">$0.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>IVA (16%):</span>
+                        <span id="tax">$0.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <label for="discount-input">Descuento:</label>
+                        <input type="number" class="form-control form-control-sm w-50 text-end" 
+                               id="discount-input" value="0" min="0" step="0.01" onchange="updateTotals()">
+                    </div>
+                    <div class="d-flex justify-content-between mb-3 fw-bold fs-5">
+                        <span>Total:</span>
+                        <span id="total" class="text-success">$0.00</span>
+                    </div>
+                    
+                    <!-- Payment Method -->
+                    <div class="mb-3">
+                        <label class="form-label">Método de Pago</label>
+                        <select class="form-select" id="payment-method">
+                            <option value="cash">Efectivo</option>
+                            <option value="card">Tarjeta</option>
+                            <option value="transfer">Transferencia</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <button class="btn btn-success w-100 mb-2" onclick="completeSale()">
+                        <i class="bi bi-check-circle"></i> Completar Venta
+                    </button>
+                    <button class="btn btn-outline-danger w-100" onclick="clearCart()">
+                        <i class="bi bi-x-circle"></i> Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let cart = [];
+
+// Barcode scanner functionality
+document.getElementById('barcode-input').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        const barcode = this.value.trim();
+        if (barcode) {
+            searchProductByBarcode(barcode);
+            this.value = '';
+        }
+    }
+});
+
+// Search product by barcode
+function searchProductByBarcode(barcode) {
+    fetch(`/products/search-barcode/?barcode=${barcode}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const product = data.product;
+                addToCart(product.id, product.name, parseFloat(product.price), product.stock);
+            } else {
+                alert('Producto no encontrado');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al buscar el producto');
+        });
+}
+
+// Product search functionality
+document.getElementById('product-search').addEventListener('input', function() {
+    const searchTerm = this.value.toLowerCase();
+    const products = document.querySelectorAll('.product-item');
+    
+    products.forEach(product => {
+        const name = product.dataset.name;
+        if (name.includes(searchTerm)) {
+            product.style.display = '';
+        } else {
+            product.style.display = 'none';
+        }
+    });
+});
+
+// Add product to cart
+function addToCart(productId, productName, price, stock) {
+    const existingItem = cart.find(item => item.productId === productId);
+    
+    if (existingItem) {
+        if (existingItem.quantity < stock) {
+            existingItem.quantity++;
+        } else {
+            alert('Stock insuficiente');
+            return;
+        }
+    } else {
+        cart.push({
+            productId: productId,
+            productName: productName,
+            price: price,
+            quantity: 1,
+            stock: stock
+        });
+    }
+    
+    renderCart();
+    updateTotals();
+}
+
+// Remove item from cart
+function removeFromCart(productId) {
+    cart = cart.filter(item => item.productId !== productId);
+    renderCart();
+    updateTotals();
+}
+
+// Update item quantity
+function updateQuantity(productId, newQuantity) {
+    const item = cart.find(item => item.productId === productId);
+    if (item) {
+        if (newQuantity > 0 && newQuantity <= item.stock) {
+            item.quantity = newQuantity;
+        } else if (newQuantity > item.stock) {
+            alert('Stock insuficiente');
+            return;
+        }
+        renderCart();
+        updateTotals();
+    }
+}
+
+// Render cart items
+function renderCart() {
+    const cartContainer = document.getElementById('cart-items');
+    
+    if (cart.length === 0) {
+        cartContainer.innerHTML = '<p class="text-muted text-center">El carrito está vacío</p>';
+        return;
+    }
+    
+    let html = '';
+    cart.forEach(item => {
+        html += `
+            <div class="card mb-2">
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="mb-1">${item.productName}</h6>
+                            <small class="text-muted">$${item.price.toFixed(2)} c/u</small>
+                        </div>
+                        <div class="d-flex align-items-center">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="updateQuantity(${item.productId}, ${item.quantity - 1})">-</button>
+                            <input type="number" class="form-control form-control-sm mx-1 text-center" 
+                                   style="width: 50px;" value="${item.quantity}" min="1" max="${item.stock}"
+                                   onchange="updateQuantity(${item.productId}, parseInt(this.value))">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="updateQuantity(${item.productId}, ${item.quantity + 1})">+</button>
+                            <button class="btn btn-sm btn-outline-danger ms-2" onclick="removeFromCart(${item.productId})">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="text-end mt-1">
+                        <strong>$${(item.price * item.quantity).toFixed(2)}</strong>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    cartContainer.innerHTML = html;
+}
+
+// Update totals
+function updateTotals() {
+    const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    const tax = subtotal * 0.16;
+    const discount = parseFloat(document.getElementById('discount-input').value) || 0;
+    const total = subtotal + tax - discount;
+    
+    document.getElementById('subtotal').textContent = `$${subtotal.toFixed(2)}`;
+    document.getElementById('tax').textContent = `$${tax.toFixed(2)}`;
+    document.getElementById('total').textContent = `$${total.toFixed(2)}`;
+}
+
+// Complete sale
+function completeSale() {
+    if (cart.length === 0) {
+        alert('El carrito está vacío');
+        return;
+    }
+    
+    const customerId = document.getElementById('customer-select').value;
+    const paymentMethod = document.getElementById('payment-method').value;
+    const discount = parseFloat(document.getElementById('discount-input').value) || 0;
+    
+    const saleData = {
+        customer_id: customerId || null,
+        payment_method: paymentMethod,
+        discount: discount,
+        items: cart.map(item => ({
+            product_id: item.productId,
+            quantity: item.quantity
+        }))
+    };
+    
+    fetch('/sales/create/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(saleData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(`Venta completada exitosamente!\nNúmero de venta: ${data.sale_number}\nTotal: $${data.total}`);
+            clearCart();
+            window.location.href = `/sales/${data.sale_id}/`;
+        } else {
+            alert('Error: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error al procesar la venta');
+    });
+}
+
+// Clear cart
+function clearCart() {
+    cart = [];
+    renderCart();
+    updateTotals();
+    document.getElementById('customer-select').value = '';
+    document.getElementById('discount-input').value = '0';
+    document.getElementById('barcode-input').focus();
+}
+
+// Get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// Focus on barcode input on page load
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('barcode-input').focus();
+});
+</script>
+{% endblock %}

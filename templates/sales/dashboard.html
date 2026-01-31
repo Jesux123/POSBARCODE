@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Sistema POS{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Ventas Hoy</h6>
+                        <h3 class="mb-0">${{ today_sales_total|floatformat:2 }}</h3>
+                        <small>{{ today_sales_count }} ventas</small>
+                    </div>
+                    <i class="bi bi-cash-coin" style="font-size: 48px; opacity: 0.3;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Ventas del Mes</h6>
+                        <h3 class="mb-0">${{ month_sales_total|floatformat:2 }}</h3>
+                        <small>{{ month_sales_count }} ventas</small>
+                    </div>
+                    <i class="bi bi-graph-up" style="font-size: 48px; opacity: 0.3;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Productos Bajos</h6>
+                        <h3 class="mb-0">{{ low_stock_products|length }}</h3>
+                        <small>Stock bajo</small>
+                    </div>
+                    <i class="bi bi-exclamation-triangle" style="font-size: 48px; opacity: 0.3;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Acceso Rápido</h6>
+                        <a href="{% url 'sales:pos' %}" class="btn btn-light btn-sm mt-2">
+                            <i class="bi bi-cart-check"></i> Ir a POS
+                        </a>
+                    </div>
+                    <i class="bi bi-speedometer2" style="font-size: 48px; opacity: 0.3;"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Recent Sales -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-receipt"></i> Ventas Recientes</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Número</th>
+                                <th>Cliente</th>
+                                <th>Total</th>
+                                <th>Método</th>
+                                <th>Fecha</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sale in recent_sales %}
+                            <tr>
+                                <td><strong>{{ sale.sale_number }}</strong></td>
+                                <td>{{ sale.customer.get_full_name|default:"Cliente General" }}</td>
+                                <td class="text-success fw-bold">${{ sale.total|floatformat:2 }}</td>
+                                <td>
+                                    <span class="badge bg-secondary">{{ sale.get_payment_method_display }}</span>
+                                </td>
+                                <td>{{ sale.created_at|date:"d/m/Y H:i" }}</td>
+                                <td>
+                                    <a href="{% url 'sales:detail' sale.id %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">No hay ventas recientes</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Low Stock Products -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-warning text-white">
+                <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Stock Bajo</h5>
+            </div>
+            <div class="card-body">
+                {% if low_stock_products %}
+                <div class="list-group">
+                    {% for product in low_stock_products %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-0">{{ product.name }}</h6>
+                                <small class="text-muted">{{ product.barcode }}</small>
+                            </div>
+                            <span class="badge bg-danger">{{ product.stock }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <a href="{% url 'inventory:low_stock' %}" class="btn btn-warning btn-sm w-100 mt-3">
+                    Ver Todos
+                </a>
+                {% else %}
+                <p class="text-center text-muted">No hay productos con stock bajo</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-lightning"></i> Acciones Rápidas</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'sales:pos' %}" class="btn btn-primary">
+                        <i class="bi bi-cart-check"></i> Nueva Venta
+                    </a>
+                    <a href="{% url 'products:create' %}" class="btn btn-success">
+                        <i class="bi bi-plus-circle"></i> Nuevo Producto
+                    </a>
+                    <a href="{% url 'customers:create' %}" class="btn btn-info">
+                        <i class="bi bi-person-plus"></i> Nuevo Cliente
+                    </a>
+                    <a href="{% url 'inventory:adjust' %}" class="btn btn-warning">
+                        <i class="bi bi-box-seam"></i> Ajustar Inventario
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

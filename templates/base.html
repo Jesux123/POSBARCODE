@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Sistema POS{% endblock %}</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    
+    {% block extra_css %}{% endblock %}
+    
+    <style>
+        :root {
+            --sidebar-width: 250px;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            width: var(--sidebar-width);
+            background: #2c3e50;
+            color: white;
+            padding-top: 20px;
+            z-index: 1000;
+        }
+        
+        .sidebar .nav-link {
+            color: #ecf0f1;
+            padding: 12px 20px;
+            margin: 5px 10px;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        
+        .sidebar .nav-link:hover,
+        .sidebar .nav-link.active {
+            background: #34495e;
+            color: white;
+        }
+        
+        .sidebar .nav-link i {
+            margin-right: 10px;
+            width: 20px;
+        }
+        
+        .main-content {
+            margin-left: var(--sidebar-width);
+            padding: 20px;
+            min-height: 100vh;
+            background: #f8f9fa;
+        }
+        
+        .navbar-custom {
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .card {
+            border: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .btn-primary {
+            background: #3498db;
+            border-color: #3498db;
+        }
+        
+        .btn-primary:hover {
+            background: #2980b9;
+            border-color: #2980b9;
+        }
+        
+        .badge-role {
+            font-size: 0.75rem;
+            padding: 4px 8px;
+        }
+    </style>
+</head>
+<body>
+    {% if user.is_authenticated %}
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="text-center mb-4">
+            <h4 class="text-white"><i class="bi bi-shop"></i> Sistema POS</h4>
+            <small class="text-muted">v1.0</small>
+        </div>
+        
+        <nav class="nav flex-column">
+            <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'sales:dashboard' %}">
+                <i class="bi bi-speedometer2"></i> Dashboard
+            </a>
+            <a class="nav-link {% if 'sales' in request.path and 'pos' in request.path %}active{% endif %}" href="{% url 'sales:pos' %}">
+                <i class="bi bi-cart-check"></i> Punto de Venta
+            </a>
+            <a class="nav-link {% if 'sales' in request.path and 'pos' not in request.path and 'dashboard' not in request.path %}active{% endif %}" href="{% url 'sales:list' %}">
+                <i class="bi bi-receipt"></i> Ventas
+            </a>
+            <a class="nav-link {% if 'products' in request.path %}active{% endif %}" href="{% url 'products:list' %}">
+                <i class="bi bi-box-seam"></i> Productos
+            </a>
+            <a class="nav-link {% if 'inventory' in request.path %}active{% endif %}" href="{% url 'inventory:list' %}">
+                <i class="bi bi-boxes"></i> Inventario
+            </a>
+            <a class="nav-link {% if 'customers' in request.path %}active{% endif %}" href="{% url 'customers:list' %}">
+                <i class="bi bi-people"></i> Clientes
+            </a>
+            
+            <hr class="bg-light">
+            
+            <a class="nav-link" href="{% url 'users:profile' %}">
+                <i class="bi bi-person-circle"></i> Mi Perfil
+            </a>
+            <a class="nav-link" href="{% url 'users:logout' %}">
+                <i class="bi bi-box-arrow-right"></i> Cerrar Sesión
+            </a>
+        </nav>
+        
+        <div class="position-absolute bottom-0 start-0 w-100 p-3 text-center">
+            <small class="text-muted">
+                {{ user.get_full_name|default:user.username }}<br>
+                <span class="badge bg-info badge-role">{{ user.get_role_display }}</span>
+            </small>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Top Navbar -->
+        <nav class="navbar navbar-expand-lg navbar-custom">
+            <div class="container-fluid">
+                <h5 class="mb-0">{% block page_title %}Sistema POS{% endblock %}</h5>
+                <div class="d-flex align-items-center">
+                    <span class="me-3"><i class="bi bi-clock"></i> <span id="current-time"></span></span>
+                    <span class="badge bg-success">En línea</span>
+                </div>
+            </div>
+        </nav>
+        
+        <!-- Messages -->
+        {% if messages %}
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        {% endif %}
+        
+        <!-- Page Content -->
+        {% block content %}{% endblock %}
+    </div>
+    {% else %}
+    <!-- Login Page Content -->
+    {% block login_content %}{% endblock %}
+    {% endif %}
+    
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Update current time
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('es-MX', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            const timeElement = document.getElementById('current-time');
+            if (timeElement) {
+                timeElement.textContent = timeString;
+            }
+        }
+        
+        updateTime();
+        setInterval(updateTime, 1000);
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
